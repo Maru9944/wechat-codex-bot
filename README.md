@@ -1,5 +1,7 @@
 # wechat-codex-bot
 
+**简体中文** | [繁體中文](README.zh-Hant.md) | [English](README.en.md)
+
 在**个人微信**里直接和 [OpenAI Codex](https://github.com/openai/codex) 聊天、派活。
 
 它是一个很小的桥接服务（3 个文件、零依赖）：通过微信官方的 iLink 机器人接口（就是微信里「ClawBot」用的那套接口）收消息，交给服务器上的 `codex exec` 处理，再把回答发回你的微信。
@@ -18,6 +20,8 @@
 - 微信不显示的 `[旺柴]` 这类方括号表情，发送前自动换成普通 emoji
 
 微信指令：`/new` 新对话 · `/status` 进度 · `/记忆` 长期记忆 · `/help` 说明
+
+> 注：机器人默认用简体中文回复。想让它用粤语、英文等回复，改 `bridge.mjs` 里 `SYSTEM` 的第一行即可，例如改成「用粤语（繁体字）回复」。
 
 ## 文件说明
 
