@@ -1,0 +1,23 @@
+[Unit]
+Description=WeChat <-> Codex bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=wxbot
+Group=wxbot
+WorkingDirectory=/home/wxbot/workspace
+Environment=HOME=/home/wxbot
+# 可选：自定义设置写在 /etc/wxbot.env（参考仓库里的 .env.example），没有这个文件也能运行
+EnvironmentFile=-/etc/wxbot.env
+ExecStart=/usr/bin/node /opt/wxbot/bridge.mjs
+Restart=always
+RestartSec=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/home/wxbot
+PrivateTmp=yes
+MemoryMax=700M
+
+[Install]
+WantedBy=multi-user.target

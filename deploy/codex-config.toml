@@ -1,0 +1,11 @@
+# 放到 /home/wxbot/.codex/config.toml（属主 wxbot）
+# 沙盒：Codex 只能写工作目录；允许联网和网页搜索；不弹出审批（微信里没法点批准）
+sandbox_mode = "workspace-write"
+approval_policy = "never"
+web_search = "live"
+
+[sandbox_workspace_write]
+network_access = true
+
+[projects."/home/wxbot/workspace"]
+trust_level = "trusted"

@@ -1,0 +1,13 @@
+{
+  "name": "wechat-codex-bot",
+  "version": "1.0.0",
+  "description": "在个人微信里和 OpenAI Codex 聊天：微信 iLink 机器人接口 ↔ codex exec 的桥接服务",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node bridge.mjs",
+    "login": "node login.mjs"
+  }
+}

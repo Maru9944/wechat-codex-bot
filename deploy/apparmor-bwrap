@@ -1,0 +1,10 @@
+# Ubuntu 24.04 默认禁止普通用户创建 user namespace，Codex 的沙盒（bubblewrap）会报
+# "setting up uid map: Permission denied"。把本文件放到 /etc/apparmor.d/bwrap，
+# 然后运行：sudo apparmor_parser -r /etc/apparmor.d/bwrap
+abi <abi/4.0>,
+include <tunables/global>
+
+profile bwrap /usr/bin/bwrap flags=(unconfined) {
+  userns,
+  include if exists <local/bwrap>
+}

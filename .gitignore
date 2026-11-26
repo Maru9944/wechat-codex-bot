@@ -1,0 +1,19 @@
+# 机器人状态（含微信令牌）和私人数据，绝不能提交
+state/
+*.json.bak*
+weixin.json
+qrcode.txt
+.env
+*.env
+!.env.example
+memory.md
+inbox/
+outbox/
+workspace/
+
+# 备份和系统文件
+*.bak
+*.bak-*
+.DS_Store
+node_modules/
+*.log
