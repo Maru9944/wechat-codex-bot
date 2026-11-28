@@ -13,13 +13,16 @@ It is a tiny bridge service (3 files, zero dependencies): it receives messages t
 - Send Codex text, voice messages (as WeChat's automatic transcription), images and files
 - Codex can send images / files back (by writing `[发送图片: path]` or `[发送文件: path]` on its own line in the reply)
 - Conversations continue automatically; `/new` starts a fresh one
-- If a task takes longer than 25 seconds, the bot first replies "received" and notifies you when done; `/status` shows progress
+- **Parallel tasks**: if you send a new message while the bot is busy, it starts a background task (e.g. #3) that runs at the same time, knows the earlier conversation, and prefixes its replies with 【#3】. To continue a task, quote one of its replies or send "#3 your text". The maximum number of parallel runs is configurable (default 2)
+- If a task takes longer than 25 seconds, the bot first replies "received" and notifies you when done; `/status` lists all tasks, `/stop` stops them
+- **Understands quotes**: newer WeChat versions send only the ID of a quoted message, so the bot keeps a record of messages it sent and received (30 days) and looks the original text up by ID; quoted images and files work too
+- **Optional: drive Chrome**: open pages, click, fill in forms, take screenshots (see "Optional: let the bot drive Chrome" below)
 - Long-term memory: say "remember …" (记住…) and it is written to `memory.md` in the working directory and included in every new conversation; `/记忆` shows it
 - **Only replies to the person who scanned the QR code (the owner)**; messages from anyone else are ignored
 - Received files are kept for 7 days and sent files for 3 days, then deleted automatically
 - Bracket emoticons such as `[旺柴]`, which WeChat does not render when sent by a bot, are converted to regular emoji
 
-WeChat commands: `/new` new conversation · `/status` progress · `/记忆` memory · `/help` help
+WeChat commands: `/new` new conversation · `/status` all tasks · `/stop` stop everything (`/stop 3` only task #3, `/stop 主` only the main conversation) · `/记忆` memory · `/help` help
 
 > Note: the bot's built-in prompt and fixed messages are in Simplified Chinese. To get replies in English, change the first line of `SYSTEM` in `bridge.mjs` (e.g. "Reply in English").
 
@@ -33,7 +36,8 @@ WeChat commands: `/new` new conversation · `/status` progress · `/记忆` memo
 | `deploy/wxbot.service` | systemd unit (start on boot, restart on crash) |
 | `deploy/codex-config.toml` | Codex config template (sandbox, network access, web search) |
 | `deploy/apparmor-bwrap` | AppArmor profile required on Ubuntu 24.04, otherwise the Codex sandbox cannot start |
-| `.env.example` | Optional settings template (working directory, state file, timeout) |
+| `deploy/wxbrowser.service` | Optional: browser service (memory-capped, low priority) |
+| `.env.example` | Optional settings template (working directory, state file, timeout, parallel runs, browser) |
 
 ## Deployment
 
@@ -105,6 +109,38 @@ journalctl -u wxbot -f     # live logs, Ctrl+C to exit
 ```
 
 Then send the bot "hello" in WeChat to try it.
+
+## Optional: let the bot drive Chrome
+
+By default the bot can only search and read page text. With this enabled it can use Chrome like a person: open pages, click buttons, fill in forms, paginate and take screenshots. It uses Microsoft's open-source [Playwright MCP](https://github.com/microsoft/playwright-mcp), which gives Codex a text outline of the page and clicks elements by reference rather than by screen coordinates.
+
+Run as root on the server:
+
+```bash
+# 1. Install Chrome (Google's official repo) and CJK fonts
+curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg
+echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" > /etc/apt/sources.list.d/google-chrome.list
+apt-get update && apt-get install -y google-chrome-stable fonts-noto-cjk
+
+# 2. Install the browser tool
+mkdir -p /opt/pwmcp && cd /opt/pwmcp && npm init -y && npm install @playwright/mcp
+
+# 3. Start the browser service
+cp /opt/wxbot/deploy/wxbrowser.service /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now wxbrowser
+
+# 4. Tell the bot where the browser is, then restart it
+echo 'WXBOT_BROWSER=http://127.0.0.1:8931/mcp' >> /etc/wxbot.env
+systemctl restart wxbot
+```
+
+Then try sending "open example.com in the browser and tell me the title" in WeChat.
+
+Notes:
+
+- **Memory**: Chrome is memory-hungry. By default `wxbrowser.service` gives it about 350 MB of RAM, pushes the rest into swap, and gives it the lowest CPU / disk priority, so it runs even on a 1 GB box (swap required), just slower on heavy pages. On larger machines you can raise or remove these limits.
+- **Safety**: every browser session starts fresh and no logins are saved; the system prompt tells the bot not to log in, enter passwords, pay or post. That is only a soft rule, so do not keep any important accounts on this server.
+- The browser closes itself after 5 idle minutes. To turn the feature off, remove that line from `/etc/wxbot.env` and run `systemctl disable --now wxbrowser`.
 
 ## Maintenance
 

@@ -1,0 +1,31 @@
+# 可选：给机器人一个能操作的 Chrome（Playwright MCP）。安装步骤见 README「可选：让机器人操作 Chrome」。
+# 浏览器以 wxbot 用户运行，只监听本机 127.0.0.1:8931；不保存登录状态，空闲 5 分钟自动关闭浏览器。
+[Unit]
+Description=Playwright browser (MCP) for wxbot
+After=network-online.target
+
+[Service]
+User=wxbot
+Group=wxbot
+WorkingDirectory=/home/wxbot/workspace
+Environment=HOME=/home/wxbot
+ExecStart=/usr/bin/node /opt/pwmcp/node_modules/@playwright/mcp/cli.js --browser chrome --headless --no-sandbox --host 127.0.0.1 --port 8931 --isolated --shared-browser-context --idle-timeout 300000 --output-dir /home/wxbot/workspace/inbox --viewport-size 1280x900 --ignore-roots --file-paths relative
+Restart=always
+RestartSec=10
+# 内存：真内存最多约 350MB，超出的部分放进 swap（最多 1G），不会把整台机器挤爆。
+# 1GB 内存的小机器建议保持这个设置（并确保有 swap）；内存大的机器可以调高或删掉这几行。
+MemoryHigh=300M
+MemoryMax=350M
+MemorySwapMax=1G
+# 优先级：CPU 和硬盘都让给其他服务（例如同机跑的代理），系统缺内存时先杀浏览器
+CPUWeight=10
+IOWeight=10
+Nice=15
+OOMScoreAdjust=800
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/home/wxbot
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
