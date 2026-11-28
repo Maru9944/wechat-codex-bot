@@ -13,13 +13,16 @@
 - 文字、语音（微信自动转的文字）、图片、文件都能发给 Codex
 - Codex 能把图片 / 文件发回给你（回复里写 `[发送图片: 路径]` 或 `[发送文件: 路径]`）
 - 每个对话自动续接；`/new` 开新对话
-- 任务超过 25 秒先回一句「收到」，做完再通知；`/status` 查看进度
+- **多任务并行**：机器人正在做事时你再发新消息，会自动开一个后台任务（例如 #3）同时做，它知道之前聊过什么，回复开头标着【#3】；想接着某个任务聊，引用它的回复或发「#3 内容」。同时最多跑几个可以设置（默认 2）
+- 任务超过 25 秒先回一句「收到」，做完再通知；`/status` 查看所有任务，`/stop` 叫停
+- **能看懂「引用」**：新版微信引用消息时只给编号，机器人会把收发过的消息记下来（保留 30 天），按编号查回原文；引用的图片、文件也能看
+- **可选：操作 Chrome**：打开网页、点按钮、填表、截图（见下文「可选：让机器人操作 Chrome」）
 - 长期记忆：跟它说「记住……」，会写进工作目录的 `memory.md`，以后每次新对话都会带上；`/记忆` 查看
 - **只回复扫码绑定的那个人（主人）**，其他人的消息一律忽略
 - 收到的文件保留 7 天，发出去的文件保留 3 天，之后自动删除
 - 微信不显示的 `[旺柴]` 这类方括号表情，发送前自动换成普通 emoji
 
-微信指令：`/new` 新对话 · `/status` 进度 · `/记忆` 长期记忆 · `/help` 说明
+微信指令：`/new` 新对话 · `/status` 所有任务 · `/stop` 全部停止（`/stop 3` 只停任务 #3，`/stop 主` 只停主对话） · `/记忆` 长期记忆 · `/help` 说明
 
 > 注：机器人默认用简体中文回复。想让它用粤语、英文等回复，改 `bridge.mjs` 里 `SYSTEM` 的第一行即可，例如改成「用粤语（繁体字）回复」。
 
@@ -33,7 +36,8 @@
 | `deploy/wxbot.service` | systemd 服务文件（开机自启、崩溃自动重启） |
 | `deploy/codex-config.toml` | Codex 设置模板（沙盒、联网、网页搜索） |
 | `deploy/apparmor-bwrap` | Ubuntu 24.04 需要的 AppArmor 配置，否则 Codex 沙盒无法启动 |
-| `.env.example` | 可选设置模板（工作目录、状态文件位置、超时） |
+| `deploy/wxbrowser.service` | 可选：浏览器服务（限内存、低优先级） |
+| `.env.example` | 可选设置模板（工作目录、状态文件位置、超时、并行数、浏览器） |
 
 ## 部署步骤
 
@@ -105,6 +109,38 @@ journalctl -u wxbot -f     # 看实时日志，Ctrl+C 退出
 ```
 
 然后在微信里给机器人发一句「你好」试试。
+
+## 可选：让机器人操作 Chrome
+
+默认机器人只能搜索、读网页文字。打开这个功能后，它能像人一样用 Chrome 打开网页、点按钮、填表、翻页、截图（用的是微软开源的 [Playwright MCP](https://github.com/microsoft/playwright-mcp)，它把网页整理成文字结构给 Codex，按元素点击，不是看图点坐标）。
+
+在服务器上用 root 执行：
+
+```bash
+# 1. 装 Chrome（Google 官方源）和中文字体
+curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg
+echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" > /etc/apt/sources.list.d/google-chrome.list
+apt-get update && apt-get install -y google-chrome-stable fonts-noto-cjk
+
+# 2. 装浏览器工具
+mkdir -p /opt/pwmcp && cd /opt/pwmcp && npm init -y && npm install @playwright/mcp
+
+# 3. 启动浏览器服务
+cp /opt/wxbot/deploy/wxbrowser.service /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now wxbrowser
+
+# 4. 告诉机器人浏览器在哪，然后重启机器人
+echo 'WXBOT_BROWSER=http://127.0.0.1:8931/mcp' >> /etc/wxbot.env
+systemctl restart wxbot
+```
+
+然后在微信里说「用浏览器打开 example.com，告诉我标题」试试。
+
+注意：
+
+- **内存**：Chrome 比较吃内存。`wxbrowser.service` 默认只给它约 350MB 真内存，超出的放进 swap，并把 CPU / 硬盘优先级调到最低，1GB 的小机器也能跑（必须有 swap），只是复杂网页会慢一些。内存大的机器可以调高或删掉这些限制。
+- **安全**：浏览器每次都是全新的，不保存登录；系统提示要求机器人不登录账号、不填密码、不付款、不发帖。这是软约束，请不要在这台服务器上保存任何重要账号。
+- 浏览器空闲 5 分钟会自动关闭，平时不占内存；想关掉这个功能，删掉 `/etc/wxbot.env` 里那一行并 `systemctl disable --now wxbrowser`。
 
 ## 日常维护
 
